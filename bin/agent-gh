@@ -30,12 +30,12 @@ class GitHubApp
 
   def request_token
     uri = URI("https://api.github.com/app/installations/#{@installation_id}/access_tokens")
-    request = Net::HTTP::Post.new(uri, 'Authorization' => "Bearer #{json_web_token}",
+    request = Net::HTTP::Post.new(uri, 'Authorization' => "Bearer #{jwt}",
                                        'Accept' => 'application/vnd.github+json')
     Net::HTTP.start(uri.host, uri.port, use_ssl: true) { |http| http.request(request) }
   end
 
-  def json_web_token
+  def jwt
     now = Time.now.to_i
     # GitHub refuses a start ahead of its clock and a life over ten minutes.
     claims = { iat: now - 60, exp: now + 540, iss: @app_id.to_s }
