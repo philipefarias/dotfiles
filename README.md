@@ -65,6 +65,51 @@ Create `~/.gitconfig.local` for personal Git settings:
     username = yourusername
 ```
 
+## Agents on GitHub as a GitHub App
+
+`bin/agent-gh` makes an agent session's `gh` and https pushes act as your
+GitHub App (Ruby 4.0 or newer). Deny it administration permission, or it can
+change the rules that stop its merges. `<config dir>`, any full path, holds:
+
+- `app.json`: `{"app_id": <app id>, "installation_id": <installation id>}`; `key.pem`: the App's private key, mode 0600.
+- `bin/gh`, the launcher. Make it, and again if that Ruby is removed:
+  `d=<config dir> && mkdir -p "$d/bin" && ruby -e 'puts "#!#{RbConfig.ruby} --disable=gems,rubyopt", "load #{File.join(Dir.home, ".dotfiles/bin/agent-gh").dump}"' > "$d/bin/gh" && chmod +x "$d/bin/gh"`
+- `gitconfig` and `app.gitconfig`, one `includeIf` per repository the App is installed on:
+
+```ini
+# gitconfig
+[include]
+  path = ~/.gitconfig
+[includeIf "hasconfig:remote.*.url:https://github.com/<owner>/<repo>*"]
+  path = app.gitconfig
+# app.gitconfig; <bot user id> is the id of: gh api 'users/<app slug>[bot]'
+[user]
+  name = <app slug>[bot]
+  email = <bot user id>+<app slug>[bot]@users.noreply.github.com
+[commit]
+  gpgsign = false
+[credential]
+  helper =
+  helper = !gh auth git-credential
+```
+
+An agent session needs `PATH` with `<config dir>/bin` first,
+`GH_CONFIG_DIR=<config dir>` and `GIT_CONFIG_GLOBAL=<config dir>/gitconfig`:
+for Claude Code, in the `env` key of the settings file of the directory sessions
+start in (`PATH` as a literal value); otherwise exported before launching.
+
+Check, in an opted-in repository in an agent session: `command -v gh`,
+`git config user.name` and
+`gh api installation/repositories --jq '.repositories[].name'` must show the
+launcher, the bot and the App's repositories. To undo, drop the three variables
+and `bin/gh`; to cut the App off, suspend its installation in GitHub's settings.
+
+It does not stop an agent from reading or changing anything in `<config dir>`
+(the key never expires), merging unless a repository ruleset lets only you,
+rewriting a pull request or its runs before you merge, acting as you by clearing
+the variables or driving your signed-in browser, or using `git` as you outside
+the listed repositories (also over ssh or on a differently written URL).
+
 ## Key Bindings
 
 Type `?` in your terminal for a comprehensive keybinding reference covering Bash, Git, Tmux, and Vim/Neovim.
@@ -126,6 +171,7 @@ Additional utilities:
 │       └── ai.lua        # AI assistants (experimental)
 └── bin/                  # Custom scripts
     ├── ?                 # Quick keybinding reference
+    ├── agent-gh          # gh as the agents' GitHub App, not as you
     ├── docker-clean      # Docker cleanup utility
     ├── git-both-merged   # Show merged branches
     └── replace           # Find and replace with ripgrep
