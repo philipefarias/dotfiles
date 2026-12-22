@@ -7,64 +7,80 @@ require 'openssl'
 
 Encoding.default_external = Encoding::UTF_8
 
-class GitHubApp
-  class TokenRefused < StandardError; end
+# Runs gh as a GitHub App, so that an agent never needs the owner's login.
+module AgentGH
+  Error = Class.new(StandardError)
 
-  def initialize(config_dir)
-    app = JSON.parse(File.read(File.join(config_dir, 'app.json')))
-    @app_id = app.fetch('app_id')
-    @installation_id = app.fetch('installation_id')
-    @private_key = OpenSSL::PKey::RSA.new(File.read(File.join(config_dir, 'key.pem')))
+  # A GitHub App installed on an account.
+  class App
+    def self.load(dir)
+      ids = JSON.parse(File.read(File.join(dir, 'app.json')))
+      key = OpenSSL::PKey::RSA.new(File.read(File.join(dir, 'key.pem')))
+      new(id: ids.fetch('app_id'), installation_id: ids.fetch('installation_id'), key: key)
+    end
+
+    def initialize(id:, installation_id:, key:)
+      @id = id
+      @installation_id = installation_id
+      @key = key
+    end
+
+    def token
+      response = request_token
+      raise Error, "token request refused: #{response.code}" unless response.is_a?(Net::HTTPSuccess)
+
+      JSON.parse(response.body).fetch('token')
+    rescue JSON::ParserError, KeyError
+      raise Error, "token request: #{response.code} carried no token"
+    end
+
+    private
+
+    def request_token
+      uri = URI("https://api.github.com/app/installations/#{@installation_id}/access_tokens")
+      request = Net::HTTP::Post.new(uri)
+      request['Authorization'] = "Bearer #{jwt}"
+      request['Accept'] = 'application/vnd.github+json'
+      Net::HTTP.start(uri.host, uri.port, use_ssl: true) { |http| http.request(request) }
+    end
+
+    def jwt
+      now = Time.now.to_i
+      # GitHub refuses a start ahead of its clock and a life over ten minutes.
+      claims = { iat: now - 60, exp: now + 540, iss: @id.to_s }
+      unsigned = [{ alg: 'RS256', typ: 'JWT' }, claims].map { |part| base64url(part.to_json) }.join('.')
+      "#{unsigned}.#{base64url(@key.sign('SHA256', unsigned))}"
+    end
+
+    def base64url(bytes)
+      [bytes].pack('m0').tr('+/', '-_').delete('=')
+    end
   end
 
-  def installation_token
-    response = request_token
-    raise TokenRefused, "token request refused: #{response.code}" unless response.is_a?(Net::HTTPSuccess)
+  class << self
+    def run(argv)
+      gh = next_gh
+      token = App.load(ENV.fetch('GH_CONFIG_DIR')).token
+      # A lone path would go through a shell.
+      exec({ 'GH_TOKEN' => token }, [gh, gh], *argv)
+    rescue Error, SystemCallError, KeyError => e
+      abort "agent-gh: #{e.message}"
+    rescue StandardError => e
+      # A parser's message quotes what it read, so only the class is said.
+      abort "agent-gh: #{e.class}"
+    end
 
-    JSON.parse(response.body).fetch('token')
-  rescue JSON::ParserError, KeyError
-    raise TokenRefused, "token request: #{response.code} carried no token"
+    private
+
+    # Two launchers on PATH would otherwise pick each other for ever.
+    # $PROGRAM_NAME is the launcher at <config dir>/bin/gh, not this file (README.md).
+    def next_gh
+      paths = ENV.fetch('PATH').split(File::PATH_SEPARATOR).map { |dir| File.join(dir, 'gh') }
+      launcher = paths.rindex { |path| File.identical?(path, $PROGRAM_NAME) }
+      paths = paths.drop(launcher + 1) if launcher
+      paths.find { |path| File.file?(path) && File.executable?(path) } || raise(Error, 'no gh on PATH after this one')
+    end
   end
-
-  private
-
-  def request_token
-    uri = URI("https://api.github.com/app/installations/#{@installation_id}/access_tokens")
-    request = Net::HTTP::Post.new(uri, 'Authorization' => "Bearer #{jwt}",
-                                       'Accept' => 'application/vnd.github+json')
-    Net::HTTP.start(uri.host, uri.port, use_ssl: true) { |http| http.request(request) }
-  end
-
-  def jwt
-    now = Time.now.to_i
-    # GitHub refuses a start ahead of its clock and a life over ten minutes.
-    claims = { iat: now - 60, exp: now + 540, iss: @app_id.to_s }
-    unsigned = [{ alg: 'RS256', typ: 'JWT' }, claims].map { |part| base64url(part.to_json) }.join('.')
-    signature = @private_key.sign(OpenSSL::Digest.new('SHA256'), unsigned)
-    "#{unsigned}.#{base64url(signature)}"
-  end
-
-  def base64url(bytes) = [bytes].pack('m0').tr('+/', '-_').delete('=')
 end
 
-# Two launchers on PATH would otherwise pick each other for ever. $PROGRAM_NAME is
-# the launcher at <config dir>/bin/gh, not this file (README.md).
-def gh_after_this_launcher
-  candidates = ENV.fetch('PATH').split(File::PATH_SEPARATOR).map { |dir| File.join(dir, 'gh') }
-  launcher = candidates.rindex { |path| File.identical?(path, $PROGRAM_NAME) }
-  later = launcher ? candidates.drop(launcher + 1) : candidates
-  later.find { |path| File.file?(path) && File.executable?(path) } ||
-    abort('agent-gh: no gh on PATH after this one')
-end
-
-begin
-  gh = gh_after_this_launcher
-  token = GitHubApp.new(ENV.fetch('GH_CONFIG_DIR')).installation_token
-  # A lone path would go through a shell.
-  exec({ 'GH_TOKEN' => token }, [gh, gh], *ARGV)
-rescue GitHubApp::TokenRefused, SystemCallError, KeyError => e
-  abort "agent-gh: #{e.message}"
-rescue StandardError => e
-  # A parser's message quotes what it read, so only the class is said.
-  abort "agent-gh: #{e.class}"
-end
+AgentGH.run(ARGV)
