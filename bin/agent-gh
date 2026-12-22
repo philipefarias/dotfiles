@@ -17,6 +17,10 @@ module AgentGH
       ids = JSON.parse(File.read(File.join(dir, 'app.json')))
       key = OpenSSL::PKey::RSA.new(File.read(File.join(dir, 'key.pem')))
       new(id: ids.fetch('app_id'), installation_id: ids.fetch('installation_id'), key: key)
+    rescue JSON::ParserError
+      raise Error, 'app.json is not valid JSON'
+    rescue OpenSSL::PKey::PKeyError
+      raise Error, 'key.pem is not a private key'
     end
 
     def initialize(id:, installation_id:, key:)
