@@ -8,7 +8,7 @@ require 'openssl'
 Encoding.default_external = Encoding::UTF_8
 
 # $PROGRAM_NAME is not this file but the launcher at <config dir>/bin/gh that loads it (README.md).
-module AgentGh
+module AgentGH
   def self.run(argv)
     gh = gh_after_this_launcher
     # A lone path would go through a shell.
@@ -61,4 +61,4 @@ module AgentGh
   private_class_method :gh_after_this_launcher, :installation_token, :token_in, :request_token, :jwt, :base64url
 end
 
-AgentGh.run(ARGV)
+AgentGH.run(ARGV)
