@@ -67,13 +67,13 @@ Create `~/.gitconfig.local` for personal Git settings:
 
 ## Agents on GitHub as a GitHub App
 
-`bin/gh-as-app` makes an agent session's `gh` and https pushes act as your
+`bin/agent-gh` makes an agent session's `gh` and https pushes act as your
 GitHub App instead of you. Needs Ruby 4.0 or newer. `<config dir>` below is a
 directory of your choice, written out in full. It holds:
 
 - `app.json`: `{"app_id": <app id>, "installation_id": <installation id>}`; `key.pem`: the App's private key, mode 0600.
 - `bin/gh`, the launcher. Make it, and again if that Ruby is removed:
-  `d=<config dir> && mkdir -p "$d/bin" && ruby -e 'puts "#!#{RbConfig.ruby} --disable=gems,rubyopt", "load #{File.join(Dir.home, ".dotfiles/bin/gh-as-app").dump}"' > "$d/bin/gh" && chmod +x "$d/bin/gh"`
+  `d=<config dir> && mkdir -p "$d/bin" && ruby -e 'puts "#!#{RbConfig.ruby} --disable=gems,rubyopt", "load #{File.join(Dir.home, ".dotfiles/bin/agent-gh").dump}"' > "$d/bin/gh" && chmod +x "$d/bin/gh"`
 - `gitconfig` and `app.gitconfig`, one `includeIf` per repository the App is installed on:
 
 ```ini
@@ -171,8 +171,8 @@ Additional utilities:
 │       └── ai.lua        # AI assistants (experimental)
 └── bin/                  # Custom scripts
     ├── ?                 # Quick keybinding reference
+    ├── agent-gh          # gh as the agents' GitHub App, not as you
     ├── docker-clean      # Docker cleanup utility
-    ├── gh-as-app         # gh as a GitHub App, for agent sessions
     ├── git-both-merged   # Show merged branches
     └── replace           # Find and replace with ripgrep
 ```

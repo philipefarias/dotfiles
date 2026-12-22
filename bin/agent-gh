@@ -8,16 +8,16 @@ require 'openssl'
 Encoding.default_external = Encoding::UTF_8
 
 # $PROGRAM_NAME is not this file but the launcher at <config dir>/bin/gh that loads it (README.md).
-module GhAsApp
+module AgentGh
   def self.run(argv)
     gh = gh_after_this_launcher
     # A lone path would go through a shell.
     exec({ 'GH_TOKEN' => installation_token }, [gh, gh], *argv)
   rescue SystemCallError, KeyError => e
-    abort "gh-as-app: #{e.message}"
+    abort "agent-gh: #{e.message}"
   rescue StandardError => e
     # A parser's message quotes what it read, so only the class is said.
-    abort "gh-as-app: #{e.class}"
+    abort "agent-gh: #{e.class}"
   end
 
   # Two launchers on PATH would otherwise pick each other for ever.
@@ -25,7 +25,7 @@ module GhAsApp
     paths = ENV.fetch('PATH').split(File::PATH_SEPARATOR).map { |dir| File.join(dir, 'gh') }
     itself = paths.rindex { |path| File.identical?(path, $PROGRAM_NAME) }
     found = paths.drop(itself ? itself + 1 : 0).find { |path| File.file?(path) && File.executable?(path) }
-    found || abort('gh-as-app: no gh on PATH after this one')
+    found || abort('agent-gh: no gh on PATH after this one')
   end
 
   def self.installation_token
@@ -36,11 +36,11 @@ module GhAsApp
   end
 
   def self.token_in(response)
-    abort "gh-as-app: token request refused: #{response.code}" unless response.is_a?(Net::HTTPSuccess)
+    abort "agent-gh: token request refused: #{response.code}" unless response.is_a?(Net::HTTPSuccess)
 
     JSON.parse(response.body).fetch('token')
   rescue JSON::ParserError, KeyError
-    abort "gh-as-app: token request: #{response.code} carried no token"
+    abort "agent-gh: token request: #{response.code} carried no token"
   end
 
   def self.request_token(installation_id, bearer)
@@ -61,4 +61,4 @@ module GhAsApp
   private_class_method :gh_after_this_launcher, :installation_token, :token_in, :request_token, :jwt, :base64url
 end
 
-GhAsApp.run(ARGV)
+AgentGh.run(ARGV)
