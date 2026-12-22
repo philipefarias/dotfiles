@@ -20,7 +20,7 @@ When detecting or categorizing values (environments, roles, statuses, etc.), use
 
 ## Resolve GitHub identity from the API
 
-Use `gh api user --jq '.login'` to get the authenticated user's GitHub username. Don't guess from system username, git config, or other context.
+Use `gh api user --jq '.login'` to get my GitHub username. A 403 there means the session acts as a GitHub App, not as me: in a repository of mine, use `gh repo view --json owner --jq '.owner.login'` instead; anywhere else, ask. Don't guess from system username, git config, or other context.
 
 ## Re-evaluate assumptions after changes
 
