@@ -68,8 +68,8 @@ Create `~/.gitconfig.local` for personal Git settings:
 ## Agents on GitHub as a GitHub App
 
 `bin/agent-gh` makes an agent session's `gh` and https pushes act as your
-GitHub App instead of you. Needs Ruby 4.0 or newer. `<config dir>` below is a
-directory of your choice, written out in full. It holds:
+GitHub App (Ruby 4.0 or newer). Deny it administration permission, or it can
+change the rules that stop its merges. `<config dir>`, any full path, holds:
 
 - `app.json`: `{"app_id": <app id>, "installation_id": <installation id>}`; `key.pem`: the App's private key, mode 0600.
 - `bin/gh`, the launcher. Make it, and again if that Ruby is removed:
@@ -101,8 +101,8 @@ start in (`PATH` as a literal value); otherwise exported before launching.
 Check, in an opted-in repository in an agent session: `command -v gh`,
 `git config user.name` and
 `gh api installation/repositories --jq '.repositories[].name'` must show the
-launcher, the bot and the App's repositories. To undo, remove the three
-variables and `bin/gh`; to cut the App off, revoke its key on GitHub.
+launcher, the bot and the App's repositories. To undo, drop the three variables
+and `bin/gh`; to cut the App off, suspend its installation in GitHub's settings.
 
 It does not stop an agent from reading or changing anything in `<config dir>`
 (the key never expires), merging unless a repository ruleset lets only you,
