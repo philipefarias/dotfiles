@@ -2,7 +2,7 @@
 
 ## Writing Style
 
-Run `crew conventions writing` before your first writing-heavy task in a session; `crew conventions --list` names the per-context conventions. Layers print broad to specific; the most specific wins. "no rule declared" means none exists: never infer one from recent artifacts.
+Run `crew conventions writing` before your first writing-heavy task in a session; `crew conventions --list` names the per-context conventions. Layers print broad to specific; the most specific wins. Follow a declared convention first; on "no rule declared", go by recent merged work by people, then ask.
 
 ## Git Commits
 
